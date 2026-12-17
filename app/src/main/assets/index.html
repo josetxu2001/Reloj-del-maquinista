@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes" />
+  <title>Reloj del Maquinista</title>
+  <style>
+    :root {
+      --bg-card: rgba(15, 23, 42, 0.95);
+      --bg-clock-only: #ea580c;
+      --text-clock: #ffffff;
+      --bg-box: rgba(30, 41, 59, 0.92);
+      --bg-cd-box: rgba(30, 41, 59, 0.92);
+      --text-cd: #f8fafc;
+      --bg-sw-box: rgba(30, 41, 59, 0.92);
+      --text-sw: #f8fafc;
+      --bg-daily-box: rgba(30, 41, 59, 0.65);
+      --text-daily: #cbd5e1;
+      --border-subtle: rgba(148, 163, 184, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn-yellow: #facc15;
+      --warn-yellow-border: #fef08a;
+      --danger: #dc2626;
+      --danger-border: #fca5a5;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: #090d16;
+      color: var(--text-main);
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    #floatingCard {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translate(-50%, 0px) scale(1);
+      transform-origin: top center;
+      width: min(94vw, 430px);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(14px);
+      touch-action: none;
+      z-index: 100;
+    }
+
+    .clock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-clock-only);
+      border: 1px solid #fdba74;
+      border-radius: 16px;
+      margin-bottom: 0;
+    }
+
+    .clock-header {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
+
+    #officialTime {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      color: var(--text-clock);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+
+    #officialDate {
+      margin-top: 5px;
+      font-size: clamp(0.7rem, 2.9vw, 0.82rem);
+      font-weight: 600;
+      color: var(--text-clock);
+      opacity: 0.92;
+      text-transform: capitalize;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .side-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: rgba(124, 45, 18, 0.45);
+      color: #ffffff;
+      border: 1px solid rgba(255, 247, 237, 0.4);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    #collapsibleSection {
+      overflow: hidden;
+      max-height: 1100px;
+      opacity: 1;
+      margin-top: 14px;
+      transition: max-height 0.28s ease, opacity 0.22s ease, margin-top 0.28s ease;
+    }
+
+    #floatingCard.clock-only #collapsibleSection {
+      max-height: 0;
+      opacity: 0;
+      margin-top: 0;
+      pointer-events: none;
+    }
+
+    .timers-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .timer-box {
+      position: relative;
+      background: var(--bg-box);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    #countdownBox {
+      background: var(--bg-cd-box);
+    }
+
+    #countdownDisplay {
+      color: var(--text-cd);
+    }
+
+    #stopwatchBox {
+      background: var(--bg-sw-box);
+    }
+
+    #stopwatchDisplay {
+      color: var(--text-sw);
+    }
+
+    .box-gear-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 7px;
+      padding: 2px 6px;
+      font-size: 11px;
+      line-height: 1.2;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .box-gear-btn:active {
+      transform: scale(0.95);
+    }
+
+    .box-settings-panel {
+      display: none;
+      width: 100%;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .box-settings-panel.open {
+      display: block;
+    }
+
+    .cd-setting-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .cd-setting-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .cd-color-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .cd-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .cd-picker {
+      width: 24px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    /* Rueda giratoria estilo tambor / picker vertical (no barra deslizante) */
+    .drum-wheels-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .drum-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      flex: 1;
+    }
+
+    .drum-col-caption {
+      font-size: 0.6rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .drum-wheel {
+      position: relative;
+      width: 100%;
+      max-width: 72px;
+      height: 78px;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      border-radius: 10px;
+      background: rgba(9, 13, 22, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: inset 0 10px 14px rgba(0, 0, 0, 0.65), inset 0 -10px 14px rgba(0, 0, 0, 0.65);
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      touch-action: pan-y;
+    }
+
+    .drum-wheel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .drum-highlight {
+      position: relative;
+      width: 100%;
+      max-width: 72px;
+    }
+
+    .drum-highlight::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      top: 50%;
+      height: 26px;
+      transform: translateY(-50%);
+      border-top: 1px solid rgba(56, 189, 248, 0.65);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.65);
+      background: rgba(56, 189, 248, 0.12);
+      border-radius: 5px;
+      pointer-events: none;
+    }
+
+    .drum-spacer {
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .drum-item {
+      height: 26px;
+      line-height: 26px;
+      text-align: center;
+      scroll-snap-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #64748b;
+      cursor: pointer;
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+
+    .drum-item.active {
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    .drum-sep {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 12px;
+    }
+
+    .drum-tick-btn {
+      flex: 0 0 auto;
+      width: 30px;
+      height: 34px;
+      margin-top: 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(16, 185, 129, 0.7);
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drum-tick-btn:active {
+      transform: scale(0.94);
+      background: rgba(16, 185, 129, 0.4);
+    }
+
+    /* Aviso 1 hora restante: fondo amarillo y números/textos negros */
+    .timer-box.is-last-60 {
+      background: var(--warn-yellow) !important;
+      border-color: var(--warn-yellow-border) !important;
+    }
+
+    .timer-box.is-last-60 .timer-title-main,
+    .timer-box.is-last-60 .timer-title-sub,
+    .timer-box.is-last-60 .timer-display {
+      color: #090d16 !important;
+    }
+
+    /* Aviso 30 minutos restantes: fondo rojo y números/textos blancos */
+    .timer-box.is-last-30 {
+      background: var(--danger) !important;
+      border-color: var(--danger-border) !important;
+    }
+
+    .timer-box.is-last-30 .timer-title-main,
+    .timer-box.is-last-30 .timer-title-sub,
+    .timer-box.is-last-30 .timer-display {
+      color: #ffffff !important;
+    }
+
+    .timer-title-wrap {
+      text-align: center;
+      margin-bottom: 6px;
+      line-height: 1.15;
+    }
+
+    .timer-title-main {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+      text-transform: uppercase;
+    }
+
+    .timer-title-sub {
+      font-size: 0.66rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .timer-display {
+      font-size: 1.55rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(15, 23, 42, 0.7);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 9px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--success);
+      transition: width 0.25s linear;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 5px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #0f172a;
+      background: var(--accent);
+    }
+
+    .btn.running {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+
+    .btn-secondary {
+      flex: 0 0 auto;
+      background: rgba(51, 65, 85, 0.85);
+      color: #f8fafc;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .daily-bar {
+      margin-top: 10px;
+      background: var(--bg-daily-box);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .daily-main-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .daily-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .daily-label-main {
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-daily);
+      opacity: 0.88;
+      text-transform: uppercase;
+    }
+
+    .daily-label-sub {
+      font-size: 0.6rem;
+      color: var(--text-daily);
+      opacity: 0.68;
+    }
+
+    .daily-time {
+      font-size: 0.98rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-daily);
+      letter-spacing: 0.02em;
+    }
+
+    .daily-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-mini {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: rgba(15, 23, 42, 0.55);
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+
+    .btn-mini:active {
+      transform: scale(0.95);
+    }
+
+    .daily-settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    #settingsPanel {
+      display: none;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    #settingsPanel.open {
+      display: block;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .color-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .color-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .color-swatch:active {
+      transform: scale(0.94);
+    }
+
+    input[type="color"].color-picker {
+      width: 30px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .preset-chip {
+      background: rgba(51, 65, 85, 0.75);
+      color: #e2e8f0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+
+
+  </style>
+</head>
+<body>
+  <div id="floatingCard">
+    <div class="clock-row">
+      <div class="clock-header">
+        <div id="officialTime">00:00:00</div>
+        <div id="officialDate">Cargando fecha...</div>
+      </div>
+      <div class="side-actions">
+        <button id="btnClockOnly" class="icon-btn" title="Solo reloj">Solo Reloj</button>
+        <button id="btnCenter" class="icon-btn" title="Centrar posición">⌖</button>
+        <button id="btnSound" class="icon-btn" title="Sonido">🔔</button>
+        <button id="btnSettings" class="icon-btn" title="Ajustes">⚙️</button>
+      </div>
+    </div>
+
+    <div id="collapsibleSection">
+      <div class="timers-grid">
+        <!-- RELOJ 6 HORAS -->
+        <div id="countdownBox" class="timer-box">
+          <button id="btnCdSettings" class="box-gear-btn" title="Ajustes de 6h">⚙️</button>
+          <div class="timer-title-wrap">
+            <div class="timer-title-main">CONDUCCIÓN</div>
+            <div class="timer-title-sub">6 horas</div>
+          </div>
+          <div id="countdownDisplay" class="timer-display">06:00:00</div>
+          <div class="btn-row">
+            <button id="btnCdToggle" class="btn">Iniciar</button>
+            <button id="btnCdReset" class="btn-secondary" title="Reiniciar">↺</button>
+          </div>
+
+          <div id="cdSettingsPanel" class="box-settings-panel">
+            <div class="cd-setting-row">
+              <span class="cd-setting-label">Ajuste manual:</span>
+              <div class="drum-wheels-wrap">
+                <div class="drum-col">
+                  <span class="drum-col-caption">Horas</span>
+                  <div class="drum-highlight">
+                    <div id="cdHoursDrum" class="drum-wheel" aria-label="Rueda de horas 00 a 06"></div>
+                  </div>
+                </div>
+                <span class="drum-sep">:</span>
+                <div class="drum-col">
+                  <span class="drum-col-caption">Min</span>
+                  <div class="drum-highlight">
+                    <div id="cdMinutesDrum" class="drum-wheel" aria-label="Rueda de minutos 00 a 60"></div>
+                  </div>
+                </div>
+                <button id="btnCdConfirmWheel" class="drum-tick-btn" type="button" title="Confirmar horas y minutos">✓</button>
+              </div>
+            </div>
+
+            <div class="cd-setting-row">
+              <span class="cd-setting-label">Fondo:</span>
+              <div class="cd-color-controls">
+                <button class="cd-swatch" data-cd-bg="rgba(30, 41, 59, 0.92)" style="background:#1e293b;" title="Oscuro"></button>
+                <button class="cd-swatch" data-cd-bg="#ea580c" style="background:#ea580c;" title="Naranja"></button>
+                <button class="cd-swatch" data-cd-bg="#1d4ed8" style="background:#1d4ed8;" title="Azul"></button>
+                <button class="cd-swatch" data-cd-bg="#15803d" style="background:#15803d;" title="Verde"></button>
+                <button class="cd-swatch" data-cd-bg="#f8fafc" style="background:#f8fafc;" title="Blanco"></button>
+                <input id="cdBgPicker" class="cd-picker" type="color" value="#1e293b" title="Color de fondo 6h" />
+              </div>
+            </div>
+
+            <div class="cd-setting-row">
+              <span class="cd-setting-label">Tiempo:</span>
+              <div class="cd-color-controls">
+                <button class="cd-swatch" data-cd-fg="#f8fafc" style="background:#f8fafc;" title="Blanco"></button>
+                <button class="cd-swatch" data-cd-fg="#090d16" style="background:#090d16;" title="Negro"></button>
+                <button class="cd-swatch" data-cd-fg="#facc15" style="background:#facc15;" title="Amarillo"></button>
+                <button class="cd-swatch" data-cd-fg="#38bdf8" style="background:#38bdf8;" title="Celeste"></button>
+                <button class="cd-swatch" data-cd-fg="#4ade80" style="background:#4ade80;" title="Verde claro"></button>
+                <input id="cdFgPicker" class="cd-picker" type="color" value="#f8fafc" title="Color de números 6h" />
+              </div>
+            </div>
+
+
+          </div>
+        </div>
+
+        <!-- RELOJ 45 MINUTOS -->
+        <div id="stopwatchBox" class="timer-box">
+          <button id="btnSwSettings" class="box-gear-btn" title="Ajustes de 45m">⚙️</button>
+          <div class="timer-title-wrap">
+            <div class="timer-title-main">DESCANSO</div>
+            <div class="timer-title-sub">45 minutos</div>
+          </div>
+          <div id="stopwatchDisplay" class="timer-display">00:00</div>
+          <div class="progress-track">
+            <div id="swProgress" class="progress-fill"></div>
+          </div>
+          <div class="btn-row">
+            <button id="btnSwToggle" class="btn">Iniciar</button>
+            <button id="btnSwReset" class="btn-secondary" title="Reiniciar">↺</button>
+          </div>
+
+          <div id="swSettingsPanel" class="box-settings-panel">
+            <div class="cd-setting-row">
+              <span class="cd-setting-label">Inicio manual:</span>
+              <div class="drum-wheels-wrap">
+                <div class="drum-col">
+                  <span class="drum-col-caption">Minutos</span>
+                  <div class="drum-highlight">
+                    <div id="swMinutesDrum" class="drum-wheel" aria-label="Rueda de minutos de descanso 00 a 45"></div>
+                  </div>
+                </div>
+                <button id="btnSwConfirmWheel" class="drum-tick-btn" type="button" title="Confirmar minutos">✓</button>
+              </div>
+            </div>
+
+            <div class="cd-setting-row">
+              <span class="cd-setting-label">Fondo:</span>
+              <div class="cd-color-controls">
+                <button class="cd-swatch" data-sw-bg="rgba(30, 41, 59, 0.92)" style="background:#1e293b;" title="Oscuro"></button>
+                <button class="cd-swatch" data-sw-bg="#ea580c" style="background:#ea580c;" title="Naranja"></button>
+                <button class="cd-swatch" data-sw-bg="#1d4ed8" style="background:#1d4ed8;" title="Azul"></button>
+                <button class="cd-swatch" data-sw-bg="#15803d" style="background:#15803d;" title="Verde"></button>
+                <button class="cd-swatch" data-sw-bg="#f8fafc" style="background:#f8fafc;" title="Blanco"></button>
+                <input id="swBgPicker" class="cd-picker" type="color" value="#1e293b" title="Color de fondo 45m" />
+              </div>
+            </div>
+
+            <div class="cd-setting-row">
+              <span class="cd-setting-label">Tiempo:</span>
+              <div class="cd-color-controls">
+                <button class="cd-swatch" data-sw-fg="#f8fafc" style="background:#f8fafc;" title="Blanco"></button>
+                <button class="cd-swatch" data-sw-fg="#090d16" style="background:#090d16;" title="Negro"></button>
+                <button class="cd-swatch" data-sw-fg="#facc15" style="background:#facc15;" title="Amarillo"></button>
+                <button class="cd-swatch" data-sw-fg="#38bdf8" style="background:#38bdf8;" title="Celeste"></button>
+                <button class="cd-swatch" data-sw-fg="#4ade80" style="background:#4ade80;" title="Verde claro"></button>
+                <input id="swFgPicker" class="cd-picker" type="color" value="#f8fafc" title="Color de minutos 45m" />
+              </div>
+            </div>
+
+
+          </div>
+        </div>
+      </div>
+
+      <div id="dailyBox" class="daily-bar">
+        <div class="daily-main-row">
+          <div class="daily-label">
+            <span class="daily-label-main">Conducción Diaria</span>
+            <span class="daily-label-sub">9 horas</span>
+          </div>
+          <div id="dailyDisplay" class="daily-time">09:00:00</div>
+          <div class="daily-actions">
+            <button id="btnDailySettings" class="btn-mini" title="Ajustes de 9h">⚙️</button>
+            <button id="btnDailyReset" class="btn-mini" title="Reiniciar 9h">↺</button>
+          </div>
+        </div>
+
+        <div id="dailySettingsPanel" class="box-settings-panel">
+          <div class="daily-settings-grid">
+            <div class="cd-setting-row" style="margin-bottom: 0;">
+              <span class="cd-setting-label">Fondo:</span>
+              <div class="cd-color-controls">
+                <button class="cd-swatch" data-daily-bg="rgba(30, 41, 59, 0.65)" style="background:#1e293b;" title="Oscuro"></button>
+                <button class="cd-swatch" data-daily-bg="#ea580c" style="background:#ea580c;" title="Naranja"></button>
+                <button class="cd-swatch" data-daily-bg="#1d4ed8" style="background:#1d4ed8;" title="Azul"></button>
+                <button class="cd-swatch" data-daily-bg="#15803d" style="background:#15803d;" title="Verde"></button>
+                <button class="cd-swatch" data-daily-bg="#f8fafc" style="background:#f8fafc;" title="Blanco"></button>
+                <input id="dailyBgPicker" class="cd-picker" type="color" value="#1e293b" title="Color de fondo 9h" />
+              </div>
+            </div>
+
+            <div class="cd-setting-row" style="margin-bottom: 0;">
+              <span class="cd-setting-label">Tiempo:</span>
+              <div class="cd-color-controls">
+                <button class="cd-swatch" data-daily-fg="#cbd5e1" style="background:#cbd5e1;" title="Gris claro"></button>
+                <button class="cd-swatch" data-daily-fg="#ffffff" style="background:#ffffff;" title="Blanco"></button>
+                <button class="cd-swatch" data-daily-fg="#090d16" style="background:#090d16;" title="Negro"></button>
+                <button class="cd-swatch" data-daily-fg="#facc15" style="background:#facc15;" title="Amarillo"></button>
+                <button class="cd-swatch" data-daily-fg="#38bdf8" style="background:#38bdf8;" title="Celeste"></button>
+                <input id="dailyFgPicker" class="cd-picker" type="color" value="#cbd5e1" title="Color de números 9h" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="settingsPanel">
+        <div class="setting-row">
+          <span>Color del fondo:</span>
+          <div class="color-controls">
+            <button class="color-swatch" data-bg="#ea580c" style="background:#ea580c;" title="Naranja"></button>
+            <button class="color-swatch" data-bg="#0f172a" style="background:#0f172a;" title="Oscuro"></button>
+            <button class="color-swatch" data-bg="#1d4ed8" style="background:#1d4ed8;" title="Azul"></button>
+            <button class="color-swatch" data-bg="#15803d" style="background:#15803d;" title="Verde"></button>
+            <button class="color-swatch" data-bg="#f8fafc" style="background:#f8fafc;" title="Blanco"></button>
+            <input id="bgColorPicker" class="color-picker" type="color" value="#ea580c" title="Elegir color de fondo" />
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Color del tiempo:</span>
+          <div class="color-controls">
+            <button class="color-swatch" data-fg="#ffffff" style="background:#ffffff;" title="Blanco"></button>
+            <button class="color-swatch" data-fg="#090d16" style="background:#090d16;" title="Negro"></button>
+            <button class="color-swatch" data-fg="#facc15" style="background:#facc15;" title="Amarillo"></button>
+            <button class="color-swatch" data-fg="#38bdf8" style="background:#38bdf8;" title="Celeste"></button>
+            <button class="color-swatch" data-fg="#4ade80" style="background:#4ade80;" title="Verde claro"></button>
+            <input id="fgColorPicker" class="color-picker" type="color" value="#ffffff" title="Elegir color de números" />
+          </div>
+        </div>
+        <div class="setting-row" style="margin-bottom: 0; justify-content: flex-end;">
+          <button id="btnResetColors" class="preset-chip">Restaurar colores</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const card = document.getElementById("floatingCard");
+      const officialTimeEl = document.getElementById("officialTime");
+      const officialDateEl = document.getElementById("officialDate");
+
+      const countdownBox = document.getElementById("countdownBox");
+      const countdownDisplay = document.getElementById("countdownDisplay");
+      const btnCdToggle = document.getElementById("btnCdToggle");
+      const btnCdReset = document.getElementById("btnCdReset");
+
+      const stopwatchDisplay = document.getElementById("stopwatchDisplay");
+      const swProgress = document.getElementById("swProgress");
+      const btnSwToggle = document.getElementById("btnSwToggle");
+      const btnSwReset = document.getElementById("btnSwReset");
+
+      const dailyDisplay = document.getElementById("dailyDisplay");
+      const btnDailyReset = document.getElementById("btnDailyReset");
+
+      const btnClockOnly = document.getElementById("btnClockOnly");
+      const btnSound = document.getElementById("btnSound");
+      const btnSettings = document.getElementById("btnSettings");
+      const settingsPanel = document.getElementById("settingsPanel");
+      const bgColorPicker = document.getElementById("bgColorPicker");
+      const fgColorPicker = document.getElementById("fgColorPicker");
+      const btnResetColors = document.getElementById("btnResetColors");
+      const DEFAULT_BG = "#ea580c";
+      const DEFAULT_FG = "#ffffff";
+
+      let soundEnabled = true;
+      const PLUS_45_MIN_MS = 45 * 60 * 1000;
+      const SW_TARGET_MS = 45 * 60 * 1000;
+      const SIX_HOURS_MS = 6 * 3600 * 1000;
+      const ONE_HOUR_MS = 3600 * 1000;
+      const THIRTY_MIN_MS = 1800 * 1000;
+
+      // 1. Conducción 6 horas (sincronizado al milisegundo con el reloj principal)
+      let cdInitialMs = SIX_HOURS_MS;
+      let cdRemainingMs = cdInitialMs;
+      let cdRunning = false;
+      let cdEndTimeMs = null;
+      let cdWarn60Triggered = false;
+      let cdWarn30Triggered = false;
+
+      // 2. Descanso 45 minutos (sincronizado al milisegundo con el reloj principal)
+      let swElapsedMs = 0;
+      let swRunning = false;
+      let swStartTimeMs = null;
+
+      // 3. Conducción Diaria 9 horas (sincronizado al milisegundo con el reloj principal)
+      const DAILY_INITIAL_MS = 9 * 3600 * 1000;
+      let dailyRemainingMs = DAILY_INITIAL_MS;
+      let dailyRunning = false;
+      let dailyEndTimeMs = null;
+
+      function syncTimersWithMainClock(nowMs) {
+        if (cdRunning && cdEndTimeMs !== null) {
+          cdRemainingMs = Math.max(0, cdEndTimeMs - nowMs);
+        }
+        if (dailyRunning && dailyEndTimeMs !== null) {
+          dailyRemainingMs = Math.max(0, dailyEndTimeMs - nowMs);
+        }
+        if (swRunning && swStartTimeMs !== null) {
+          swElapsedMs = Math.min(SW_TARGET_MS, Math.max(0, nowMs - swStartTimeMs));
+        }
+      }
+
+      function pad(n) {
+        return String(Math.floor(n)).padStart(2, "0");
+      }
+
+      // Componente de rueda giratoria vertical estilo tambor (00..max)
+      function createDrumWheel(container, minVal, maxVal, initialVal, onSelect) {
+        const ITEM_H = 26;
+        let currentVal = initialVal;
+        let suppressScrollEvent = false;
+        let scrollTimer = null;
+
+        const topSpacer = document.createElement("div");
+        topSpacer.className = "drum-spacer";
+        container.appendChild(topSpacer);
+
+        const items = [];
+        for (let v = minVal; v <= maxVal; v++) {
+          const item = document.createElement("div");
+          item.className = "drum-item";
+          item.textContent = pad(v);
+          item.dataset.val = String(v);
+          item.addEventListener("click", function (e) {
+            e.stopPropagation();
+            setValue(v, true);
+          });
+          container.appendChild(item);
+          items.push(item);
+        }
+
+        const bottomSpacer = document.createElement("div");
+        bottomSpacer.className = "drum-spacer";
+        container.appendChild(bottomSpacer);
+
+        function highlight(val) {
+          items.forEach(function (el) {
+            el.classList.toggle("active", Number(el.dataset.val) === val);
+          });
+        }
+
+        function setValue(val, triggerCallback) {
+          const clamped = Math.max(minVal, Math.min(maxVal, val));
+          currentVal = clamped;
+          highlight(clamped);
+          suppressScrollEvent = true;
+          container.scrollTo({
+            top: (clamped - minVal) * ITEM_H,
+            behavior: "smooth"
+          });
+          setTimeout(function () {
+            suppressScrollEvent = false;
+          }, 180);
+          if (triggerCallback && typeof onSelect === "function") {
+            onSelect(clamped);
+          }
+        }
+
+        function setValueInstant(val) {
+          const clamped = Math.max(minVal, Math.min(maxVal, val));
+          currentVal = clamped;
+          highlight(clamped);
+          suppressScrollEvent = true;
+          container.scrollTop = (clamped - minVal) * ITEM_H;
+          setTimeout(function () {
+            suppressScrollEvent = false;
+          }, 60);
+        }
+
+        container.addEventListener("scroll", function () {
+          if (suppressScrollEvent) return;
+          const idx = Math.round(container.scrollTop / ITEM_H);
+          const val = Math.max(minVal, Math.min(maxVal, minVal + idx));
+          if (val !== currentVal) {
+            currentVal = val;
+            highlight(val);
+            if (typeof onSelect === "function") {
+              onSelect(val);
+            }
+          }
+          clearTimeout(scrollTimer);
+          scrollTimer = setTimeout(function () {
+            container.scrollTo({
+              top: (currentVal - minVal) * ITEM_H,
+              behavior: "smooth"
+            });
+          }, 90);
+        }, { passive: true });
+
+        setValueInstant(initialVal);
+
+        return {
+          getValue: function () { return currentVal; },
+          setValue: setValue,
+          setValueInstant: setValueInstant
+        };
+      }
+
+      function playAlarm(times, freq, durationMs, gapMs) {
+        if (!soundEnabled) return;
+        const count = times || 1;
+        const f = freq || 880;
+        const dur = durationMs || 420;
+        const gap = gapMs || 220;
+
+        for (let i = 0; i < count; i++) {
+          setTimeout(function () {
+            if (!soundEnabled) return;
+            try {
+              const ctx = new (window.AudioContext || window.webkitAudioContext)();
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.value = f;
+              gain.gain.setValueAtTime(0.14, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur / 1000);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start();
+              setTimeout(function () {
+                osc.stop();
+                ctx.close();
+              }, dur + 30);
+            } catch (e) {}
+          }, i * (dur + gap));
+        }
+      }
+
+      function updateClock() {
+        const now = new Date();
+        officialTimeEl.textContent =
+          pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+        const dateStr = now.toLocaleDateString("es-ES", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        });
+        officialDateEl.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+      }
+
+      function renderCountdown() {
+        const totalSec = Math.max(0, Math.ceil(cdRemainingMs / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        countdownDisplay.textContent = pad(h) + ":" + pad(m) + ":" + pad(s);
+
+        countdownBox.classList.remove("is-last-60", "is-last-30");
+        if (totalSec > 0 && totalSec <= 1800) {
+          countdownBox.classList.add("is-last-30");
+        } else if (totalSec > 1800 && totalSec <= 3600) {
+          countdownBox.classList.add("is-last-60");
+        }
+
+        btnCdToggle.textContent = cdRunning ? "Pausar" : "Iniciar";
+        btnCdToggle.classList.toggle("running", cdRunning);
+      }
+
+      function renderStopwatch() {
+        const totalSec = Math.min(45 * 60, Math.floor(swElapsedMs / 1000));
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        stopwatchDisplay.textContent = pad(m) + ":" + pad(s);
+        swProgress.style.width = Math.min(100, (swElapsedMs / SW_TARGET_MS) * 100) + "%";
+
+        btnSwToggle.textContent = swRunning ? "Pausar" : "Iniciar";
+        btnSwToggle.classList.toggle("running", swRunning);
+      }
+
+      function renderDaily() {
+        const totalSec = Math.max(0, Math.ceil(dailyRemainingMs / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        dailyDisplay.textContent = pad(h) + ":" + pad(m) + ":" + pad(s);
+      }
+
+      let cdHoursDrumCtrl = null;
+      let cdMinutesDrumCtrl = null;
+      let swMinutesDrumCtrl = null;
+
+      function toggleCountdown() {
+        const nowMs = Date.now();
+        syncTimersWithMainClock(nowMs);
+        if (!cdRunning && cdRemainingMs <= 0) {
+          cdRemainingMs = cdInitialMs;
+          cdWarn60Triggered = false;
+          cdWarn30Triggered = false;
+        }
+        cdRunning = !cdRunning;
+        if (cdRunning) {
+          cdEndTimeMs = nowMs + cdRemainingMs;
+        } else {
+          cdEndTimeMs = null;
+        }
+
+        if (cdRunning && dailyRemainingMs <= 0) {
+          dailyRemainingMs = DAILY_INITIAL_MS;
+        }
+        dailyRunning = cdRunning;
+        if (dailyRunning) {
+          dailyEndTimeMs = nowMs + dailyRemainingMs;
+        } else {
+          dailyEndTimeMs = null;
+        }
+        renderCountdown();
+        renderDaily();
+      }
+
+      function resetCountdown() {
+        cdRunning = false;
+        cdEndTimeMs = null;
+        cdInitialMs = SIX_HOURS_MS;
+        cdRemainingMs = SIX_HOURS_MS;
+        cdWarn60Triggered = false;
+        cdWarn30Triggered = false;
+        if (cdHoursDrumCtrl) cdHoursDrumCtrl.setValueInstant(6);
+        if (cdMinutesDrumCtrl) cdMinutesDrumCtrl.setValueInstant(0);
+        renderCountdown();
+      }
+
+      function toggleStopwatch() {
+        const nowMs = Date.now();
+        syncTimersWithMainClock(nowMs);
+        if (!swRunning && swElapsedMs >= SW_TARGET_MS) {
+          swElapsedMs = 0;
+        }
+        swRunning = !swRunning;
+        if (swRunning) {
+          swStartTimeMs = nowMs - swElapsedMs;
+        } else {
+          swStartTimeMs = null;
+        }
+        renderStopwatch();
+      }
+
+      function resetStopwatch() {
+        swRunning = false;
+        swStartTimeMs = null;
+        swElapsedMs = 0;
+        if (swMinutesDrumCtrl) swMinutesDrumCtrl.setValueInstant(0);
+        renderStopwatch();
+      }
+
+      function resetDaily() {
+        const nowMs = Date.now();
+        dailyRemainingMs = DAILY_INITIAL_MS;
+        if (cdRunning) {
+          dailyRunning = true;
+          dailyEndTimeMs = nowMs + dailyRemainingMs;
+        } else {
+          dailyRunning = false;
+          dailyEndTimeMs = null;
+        }
+        renderDaily();
+      }
+
+      btnCdToggle.addEventListener("click", function (e) {
+        e.stopPropagation();
+        toggleCountdown();
+      });
+
+      btnCdReset.addEventListener("click", function (e) {
+        e.stopPropagation();
+        resetCountdown();
+      });
+
+      btnSwToggle.addEventListener("click", function (e) {
+        e.stopPropagation();
+        toggleStopwatch();
+      });
+
+      btnSwReset.addEventListener("click", function (e) {
+        e.stopPropagation();
+        resetStopwatch();
+      });
+
+      btnDailyReset.addEventListener("click", function (e) {
+        e.stopPropagation();
+        resetDaily();
+      });
+
+      // --- AJUSTES DE 9 HORAS (CONDUCCIÓN DIARIA) ---
+      const btnDailySettings = document.getElementById("btnDailySettings");
+      const dailySettingsPanel = document.getElementById("dailySettingsPanel");
+      const dailyBgPicker = document.getElementById("dailyBgPicker");
+      const dailyFgPicker = document.getElementById("dailyFgPicker");
+
+      const DEFAULT_DAILY_BG = "rgba(30, 41, 59, 0.65)";
+      const DEFAULT_DAILY_FG = "#cbd5e1";
+
+      btnDailySettings.addEventListener("click", function (e) {
+        e.stopPropagation();
+        dailySettingsPanel.classList.toggle("open");
+      });
+
+      function applyDailyColors(bg, fg) {
+        if (bg) {
+          document.documentElement.style.setProperty("--bg-daily-box", bg);
+          dailyBgPicker.value = toHexColor(bg, "#1e293b");
+          try { localStorage.setItem("maquinista_daily_bg", bg); } catch (e) {}
+        }
+        if (fg) {
+          document.documentElement.style.setProperty("--text-daily", fg);
+          dailyFgPicker.value = toHexColor(fg, "#cbd5e1");
+          try { localStorage.setItem("maquinista_daily_fg", fg); } catch (e) {}
+        }
+      }
+
+      try {
+        const savedDailyBg = localStorage.getItem("maquinista_daily_bg");
+        const savedDailyFg = localStorage.getItem("maquinista_daily_fg");
+        if (savedDailyBg || savedDailyFg) {
+          applyDailyColors(savedDailyBg || DEFAULT_DAILY_BG, savedDailyFg || DEFAULT_DAILY_FG);
+        }
+      } catch (e) {}
+
+      dailyBgPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applyDailyColors(dailyBgPicker.value, null);
+      });
+
+      dailyFgPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applyDailyColors(null, dailyFgPicker.value);
+      });
+
+      document.querySelectorAll(".cd-swatch[data-daily-bg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applyDailyColors(btn.getAttribute("data-daily-bg"), null);
+        });
+      });
+
+      document.querySelectorAll(".cd-swatch[data-daily-fg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applyDailyColors(null, btn.getAttribute("data-daily-fg"));
+        });
+      });
+
+      btnClockOnly.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const isClockOnly = card.classList.toggle("clock-only");
+        btnClockOnly.textContent = isClockOnly ? "Mostrar Todo" : "Solo Reloj";
+      });
+
+      btnSound.addEventListener("click", function (e) {
+        e.stopPropagation();
+        soundEnabled = !soundEnabled;
+        btnSound.textContent = soundEnabled ? "🔔" : "🔕";
+      });
+
+      btnSettings.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (card.classList.contains("clock-only")) {
+          card.classList.remove("clock-only");
+          btnClockOnly.textContent = "Solo Reloj";
+          settingsPanel.classList.add("open");
+        } else {
+          settingsPanel.classList.toggle("open");
+        }
+      });
+
+      function applyClockColors(bg, fg) {
+        if (bg) {
+          document.documentElement.style.setProperty("--bg-clock-only", bg);
+          bgColorPicker.value = bg;
+          try { localStorage.setItem("maquinista_clock_bg", bg); } catch (e) {}
+        }
+        if (fg) {
+          document.documentElement.style.setProperty("--text-clock", fg);
+          fgColorPicker.value = fg;
+          try { localStorage.setItem("maquinista_clock_fg", fg); } catch (e) {}
+        }
+      }
+
+      try {
+        const savedBg = localStorage.getItem("maquinista_clock_bg");
+        const savedFg = localStorage.getItem("maquinista_clock_fg");
+        if (savedBg || savedFg) {
+          applyClockColors(savedBg || DEFAULT_BG, savedFg || DEFAULT_FG);
+        }
+      } catch (e) {}
+
+      bgColorPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applyClockColors(bgColorPicker.value, null);
+      });
+
+      fgColorPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applyClockColors(null, fgColorPicker.value);
+      });
+
+      document.querySelectorAll(".color-swatch[data-bg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applyClockColors(btn.getAttribute("data-bg"), null);
+        });
+      });
+
+      document.querySelectorAll(".color-swatch[data-fg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applyClockColors(null, btn.getAttribute("data-fg"));
+        });
+      });
+
+      btnResetColors.addEventListener("click", function (e) {
+        e.stopPropagation();
+        applyClockColors(DEFAULT_BG, DEFAULT_FG);
+      });
+
+      let posX = 0;
+      let posY = 0;
+      let scale = 1;
+      let dragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let startPosX = 0;
+      let startPosY = 0;
+      let initialPinchDist = null;
+      let initialScale = 1;
+
+      function applyTransform() {
+        card.style.transform =
+          "translate(calc(-50% + " + posX + "px), " + posY + "px) scale(" + scale + ")";
+      }
+
+      const btnCenter = document.getElementById("btnCenter");
+      btnCenter.addEventListener("click", function (e) {
+        e.stopPropagation();
+        posX = 0;
+        posY = 0;
+        applyTransform();
+      });
+
+      card.addEventListener("mousedown", function (e) {
+        if (e.target.closest("button, input, select, textarea, .drum-wheel")) return;
+        dragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        startPosX = posX;
+        startPosY = posY;
+      });
+
+      window.addEventListener("mousemove", function (e) {
+        if (!dragging) return;
+        posX = startPosX + (e.clientX - dragStartX);
+        posY = startPosY + (e.clientY - dragStartY);
+        applyTransform();
+      });
+
+      window.addEventListener("mouseup", function () {
+        dragging = false;
+      });
+
+      card.addEventListener("touchstart", function (e) {
+        if (e.target.closest("button, input, select, textarea, .drum-wheel")) return;
+        if (e.touches.length === 1) {
+          dragging = true;
+          dragStartX = e.touches[0].clientX;
+          dragStartY = e.touches[0].clientY;
+          startPosX = posX;
+          startPosY = posY;
+        } else if (e.touches.length === 2) {
+          dragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          initialPinchDist = Math.hypot(dx, dy);
+          initialScale = scale;
+        }
+      }, { passive: true });
+
+      card.addEventListener("touchmove", function (e) {
+        if (e.touches.length === 1 && dragging) {
+          posX = startPosX + (e.touches[0].clientX - dragStartX);
+          posY = startPosY + (e.touches[0].clientY - dragStartY);
+          applyTransform();
+        } else if (e.touches.length === 2 && initialPinchDist) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          scale = Math.max(0.6, Math.min(1.8, initialScale * (dist / initialPinchDist)));
+          applyTransform();
+        }
+      }, { passive: true });
+
+      card.addEventListener("touchend", function () {
+        dragging = false;
+        initialPinchDist = null;
+      });
+
+      let lastTick = Date.now();
+      setInterval(function () {
+        const now = Date.now();
+        lastTick = now;
+
+        updateClock();
+        syncTimersWithMainClock(now);
+
+        if (cdRunning) {
+          if (!cdWarn60Triggered && cdRemainingMs <= ONE_HOUR_MS && cdRemainingMs > THIRTY_MIN_MS) {
+            cdWarn60Triggered = true;
+            playAlarm(3, 880, 420, 220);
+          }
+
+          if (!cdWarn30Triggered && cdRemainingMs <= THIRTY_MIN_MS && cdRemainingMs > 0) {
+            cdWarn60Triggered = true;
+            cdWarn30Triggered = true;
+            playAlarm(3, 880, 420, 220);
+          }
+
+          if (cdRemainingMs <= 0) {
+            cdRunning = false;
+            cdEndTimeMs = null;
+            playAlarm(1, 880, 500, 0);
+          }
+          renderCountdown();
+        }
+
+        if (dailyRunning) {
+          if (dailyRemainingMs <= 0) {
+            dailyRunning = false;
+            dailyEndTimeMs = null;
+            playAlarm(1, 880, 500, 0);
+          }
+          renderDaily();
+        }
+
+        if (swRunning) {
+          renderStopwatch();
+          if (swElapsedMs >= SW_TARGET_MS) {
+            swRunning = false;
+            swStartTimeMs = null;
+            renderStopwatch();
+
+            const sumCd = cdRemainingMs + PLUS_45_MIN_MS;
+            cdRemainingMs = sumCd > SIX_HOURS_MS ? SIX_HOURS_MS : sumCd;
+            cdRunning = false;
+            cdEndTimeMs = null;
+
+            const sumDaily = dailyRemainingMs + PLUS_45_MIN_MS;
+            if (sumDaily < DAILY_INITIAL_MS) {
+              dailyRemainingMs = sumDaily;
+            }
+            dailyRunning = false;
+            dailyEndTimeMs = null;
+
+            if (dailyRemainingMs > SIX_HOURS_MS) {
+              cdRemainingMs = SIX_HOURS_MS;
+            } else {
+              cdRemainingMs = dailyRemainingMs;
+            }
+
+            if (cdRemainingMs > ONE_HOUR_MS) {
+              cdWarn60Triggered = false;
+            }
+            if (cdRemainingMs > THIRTY_MIN_MS) {
+              cdWarn30Triggered = false;
+            }
+
+            renderCountdown();
+            renderDaily();
+            playAlarm(1, 660, 450, 0);
+          }
+        }
+      }, 100);
+
+      // --- AJUSTES DE 6 HORAS ---
+      const btnCdSettings = document.getElementById("btnCdSettings");
+      const cdSettingsPanel = document.getElementById("cdSettingsPanel");
+      const cdHoursDrumEl = document.getElementById("cdHoursDrum");
+      const cdMinutesDrumEl = document.getElementById("cdMinutesDrum");
+      const cdBgPicker = document.getElementById("cdBgPicker");
+      const cdFgPicker = document.getElementById("cdFgPicker");
+
+      const DEFAULT_CD_BG = "rgba(30, 41, 59, 0.92)";
+      const DEFAULT_CD_FG = "#f8fafc";
+
+      function clampAndFormatTwoDigits(hRaw, mRaw) {
+        let h = parseInt(String(hRaw).replace(/\D/g, ""), 10);
+        let m = parseInt(String(mRaw).replace(/\D/g, ""), 10);
+        if (isNaN(h)) h = 0;
+        if (isNaN(m)) m = 0;
+        h = Math.max(0, Math.min(6, h));
+        m = Math.max(0, Math.min(60, m));
+        return { h: h, m: m, hStr: pad(h), mStr: pad(m) };
+      }
+
+      function setCdTimeFromValues(hVal, mVal, syncDailyDelta, updateDrums) {
+        const nowMs = Date.now();
+        syncTimersWithMainClock(nowMs);
+
+        const parsed = clampAndFormatTwoDigits(hVal, mVal);
+        if (updateDrums) {
+          if (cdHoursDrumCtrl) cdHoursDrumCtrl.setValueInstant(parsed.h);
+          if (cdMinutesDrumCtrl) cdMinutesDrumCtrl.setValueInstant(parsed.m);
+        }
+
+        // Conservar los segundos exactos actuales si ya estaba corriendo para que la suma/resta
+        // con el reloj principal mantenga exactamente los mismos segundos
+        const prevSubMinMs = cdRunning ? (cdRemainingMs % 60000) : 0;
+        const rawMs = (parsed.h * 60 + parsed.m) * 60 * 1000 + prevSubMinMs;
+        const targetMs = Math.min(SIX_HOURS_MS, rawMs);
+        const prevRemaining = cdRemainingMs;
+        const deltaMs = targetMs - prevRemaining;
+
+        cdInitialMs = targetMs;
+        cdRemainingMs = targetMs;
+        if (cdRunning) {
+          cdEndTimeMs = nowMs + cdRemainingMs;
+        }
+
+        if (syncDailyDelta && deltaMs !== 0) {
+          dailyRemainingMs = Math.max(0, Math.min(DAILY_INITIAL_MS, dailyRemainingMs + deltaMs));
+          if (dailyRunning) {
+            dailyEndTimeMs = nowMs + dailyRemainingMs;
+          }
+        }
+
+        cdWarn60Triggered = cdRemainingMs <= ONE_HOUR_MS;
+        cdWarn30Triggered = cdRemainingMs <= THIRTY_MIN_MS;
+        lastTick = nowMs;
+
+        renderCountdown();
+        renderDaily();
+      }
+
+      const btnCdConfirmWheel = document.getElementById("btnCdConfirmWheel");
+      let pendingCdH = 6;
+      let pendingCdM = 0;
+
+      cdHoursDrumCtrl = createDrumWheel(cdHoursDrumEl, 0, 6, 6, function (newH) {
+        pendingCdH = newH;
+      });
+
+      cdMinutesDrumCtrl = createDrumWheel(cdMinutesDrumEl, 0, 60, 0, function (newM) {
+        pendingCdM = newM;
+      });
+
+      btnCdConfirmWheel.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const chosenH = cdHoursDrumCtrl ? cdHoursDrumCtrl.getValue() : pendingCdH;
+        const chosenM = cdMinutesDrumCtrl ? cdMinutesDrumCtrl.getValue() : pendingCdM;
+        setCdTimeFromValues(chosenH, chosenM, true, false);
+        cdSettingsPanel.classList.remove("open");
+      });
+
+      btnCdSettings.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const isOpening = !cdSettingsPanel.classList.contains("open");
+        cdSettingsPanel.classList.toggle("open");
+        if (isOpening) {
+          const totalSec = Math.max(0, Math.ceil(cdRemainingMs / 1000));
+          const h = Math.min(6, Math.floor(totalSec / 3600));
+          const m = Math.min(60, Math.floor((totalSec % 3600) / 60));
+          pendingCdH = h;
+          pendingCdM = m;
+          cdHoursDrumCtrl.setValueInstant(h);
+          cdMinutesDrumCtrl.setValueInstant(m);
+        }
+      });
+
+      function toHexColor(colorStr, fallbackHex) {
+        if (!colorStr) return fallbackHex;
+        if (/^#[0-9a-fA-F]{6}$/.test(colorStr.trim())) return colorStr.trim();
+        return fallbackHex;
+      }
+
+      function applyCdColors(bg, fg) {
+        if (bg) {
+          document.documentElement.style.setProperty("--bg-cd-box", bg);
+          cdBgPicker.value = toHexColor(bg, "#1e293b");
+          try { localStorage.setItem("maquinista_cd_bg", bg); } catch (e) {}
+        }
+        if (fg) {
+          document.documentElement.style.setProperty("--text-cd", fg);
+          cdFgPicker.value = toHexColor(fg, "#f8fafc");
+          try { localStorage.setItem("maquinista_cd_fg", fg); } catch (e) {}
+        }
+      }
+
+      try {
+        const savedCdBg = localStorage.getItem("maquinista_cd_bg");
+        const savedCdFg = localStorage.getItem("maquinista_cd_fg");
+        if (savedCdBg || savedCdFg) {
+          applyCdColors(savedCdBg || DEFAULT_CD_BG, savedCdFg || DEFAULT_CD_FG);
+        }
+      } catch (e) {}
+
+      cdBgPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applyCdColors(cdBgPicker.value, null);
+      });
+
+      cdFgPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applyCdColors(null, cdFgPicker.value);
+      });
+
+      document.querySelectorAll(".cd-swatch[data-cd-bg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applyCdColors(btn.getAttribute("data-cd-bg"), null);
+        });
+      });
+
+      document.querySelectorAll(".cd-swatch[data-cd-fg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applyCdColors(null, btn.getAttribute("data-cd-fg"));
+        });
+      });
+
+
+
+      // --- AJUSTES DE 45 MINUTOS (DESCANSO) ---
+      const btnSwSettings = document.getElementById("btnSwSettings");
+      const swSettingsPanel = document.getElementById("swSettingsPanel");
+      const swMinutesDrumEl = document.getElementById("swMinutesDrum");
+      const swBgPicker = document.getElementById("swBgPicker");
+      const swFgPicker = document.getElementById("swFgPicker");
+
+      const DEFAULT_SW_BG = "rgba(30, 41, 59, 0.92)";
+      const DEFAULT_SW_FG = "#f8fafc";
+
+      const btnSwConfirmWheel = document.getElementById("btnSwConfirmWheel");
+      let pendingSwMins = 0;
+
+      swMinutesDrumCtrl = createDrumWheel(swMinutesDrumEl, 0, 45, 0, function (mins) {
+        pendingSwMins = mins;
+      });
+
+      btnSwConfirmWheel.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const nowMs = Date.now();
+        const chosenMins = swMinutesDrumCtrl ? swMinutesDrumCtrl.getValue() : pendingSwMins;
+        swElapsedMs = chosenMins * 60 * 1000;
+        if (swRunning) {
+          swStartTimeMs = nowMs - swElapsedMs;
+        }
+        lastTick = nowMs;
+        renderStopwatch();
+        swSettingsPanel.classList.remove("open");
+      });
+
+      btnSwSettings.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const isOpening = !swSettingsPanel.classList.contains("open");
+        swSettingsPanel.classList.toggle("open");
+        if (isOpening) {
+          const curMins = Math.min(45, Math.floor(swElapsedMs / 60000));
+          pendingSwMins = curMins;
+          swMinutesDrumCtrl.setValueInstant(curMins);
+        }
+      });
+
+      function applySwColors(bg, fg) {
+        if (bg) {
+          document.documentElement.style.setProperty("--bg-sw-box", bg);
+          swBgPicker.value = toHexColor(bg, "#1e293b");
+          try { localStorage.setItem("maquinista_sw_bg", bg); } catch (e) {}
+        }
+        if (fg) {
+          document.documentElement.style.setProperty("--text-sw", fg);
+          swFgPicker.value = toHexColor(fg, "#f8fafc");
+          try { localStorage.setItem("maquinista_sw_fg", fg); } catch (e) {}
+        }
+      }
+
+      try {
+        const savedSwBg = localStorage.getItem("maquinista_sw_bg");
+        const savedSwFg = localStorage.getItem("maquinista_sw_fg");
+        if (savedSwBg || savedSwFg) {
+          applySwColors(savedSwBg || DEFAULT_SW_BG, savedSwFg || DEFAULT_SW_FG);
+        }
+      } catch (e) {}
+
+      swBgPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applySwColors(swBgPicker.value, null);
+      });
+
+      swFgPicker.addEventListener("input", function (e) {
+        e.stopPropagation();
+        applySwColors(null, swFgPicker.value);
+      });
+
+      document.querySelectorAll(".cd-swatch[data-sw-bg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applySwColors(btn.getAttribute("data-sw-bg"), null);
+        });
+      });
+
+      document.querySelectorAll(".cd-swatch[data-sw-fg]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          applySwColors(null, btn.getAttribute("data-sw-fg"));
+        });
+      });
+
+
+
+
+
+      updateClock();
+      renderCountdown();
+      renderStopwatch();
+      renderDaily();
+    })();
+  </script>
+</body>
+</html>
